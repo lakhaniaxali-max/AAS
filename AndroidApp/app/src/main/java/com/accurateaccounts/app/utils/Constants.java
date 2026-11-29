@@ -8,7 +8,7 @@ public class Constants {
 
     public static final String EMULATOR_HOST = "http://10.0.2.2:3000/";
     public static final String CLOUD_PUBLIC_HOST = "https://late-foxes-count.loca.lt/";
-    public static final String LOCAL_WIFI_HOST = "http://10.105.4.200:3000/";
+    public static final String LOCAL_WIFI_HOST = "http://10.105.4.57:3000/";
     public static final String DEFAULT_DEVICE_HOST = LOCAL_WIFI_HOST;
 
     private static final String PREF_NAME = "aas_server_prefs";
