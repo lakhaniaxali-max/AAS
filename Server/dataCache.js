@@ -91,12 +91,7 @@ class DataCache {
                 LEFT JOIN users assignedBy ON t.assigned_by = assignedBy.user_id
                 LEFT JOIN users assignedTo ON t.assigned_to = assignedTo.user_id
                 LEFT JOIN group_chats gc ON t.group_id = gc.group_id
-                ORDER BY 
-                    CASE WHEN t.priority = 'High' THEN 1
-                         WHEN t.priority = 'Medium' THEN 2
-                         WHEN t.priority = 'Low' THEN 3
-                         ELSE 4 END,
-                    t.due_date ASC`;
+                ORDER BY t.task_id DESC`;
 
             const feedbackQuery = `
                 SELECT f.feedback_id, f.message, f.created_at, c.company_name, c.contact_person

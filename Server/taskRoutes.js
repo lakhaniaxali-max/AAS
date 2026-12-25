@@ -16,6 +16,7 @@ module.exports = (db) => {
           LEFT JOIN users assignedBy ON t.assigned_by = assignedBy.user_id
           LEFT JOIN users assignedTo ON t.assigned_to = assignedTo.user_id
           LEFT JOIN group_chats gc ON t.group_id = gc.group_id
+          ORDER BY t.task_id DESC
         `);
         results = rows;
       } catch (err) {
