@@ -9,11 +9,13 @@ import com.accurateaccounts.app.models.ClientDocumentsResponse;
 import com.accurateaccounts.app.models.CountResponse;
 import com.accurateaccounts.app.models.CreateTaskRequest;
 import com.accurateaccounts.app.models.DocumentDownloadResponse;
+import com.accurateaccounts.app.models.DocumentUnseenSummaryResponse;
 import com.accurateaccounts.app.models.Feedback;
 import com.accurateaccounts.app.models.FeedbackSubmitRequest;
 import com.accurateaccounts.app.models.GuestMessage;
 import com.accurateaccounts.app.models.GuestMessageRequest;
 import com.accurateaccounts.app.models.KycUploadRequest;
+import com.accurateaccounts.app.models.MarkDocumentsSeenRequest;
 import com.accurateaccounts.app.models.SheetUploadRequest;
 import com.accurateaccounts.app.models.Task;
 import com.accurateaccounts.app.models.User;
@@ -83,7 +85,19 @@ public interface ApiService {
 
         // Client Documents (Financial Sheets View/Download & KYC PAN/Aadhar Upload)
         @GET("documents/client/{clientId}")
-        Call<ClientDocumentsResponse> getClientDocuments(@retrofit2.http.Path("clientId") int clientId);
+        Call<ClientDocumentsResponse> getClientDocuments(
+                        @retrofit2.http.Path("clientId") int clientId,
+                        @Query("auth_id") int authId,
+                        @Query("role") String role);
+
+        @GET("documents/unseen-summary")
+        Call<DocumentUnseenSummaryResponse> getUnseenDocumentsSummary(
+                        @Query("auth_id") int authId,
+                        @Query("role") String role,
+                        @Query("client_id") int clientId);
+
+        @POST("documents/mark-seen")
+        Call<okhttp3.ResponseBody> markDocumentsSeen(@Body MarkDocumentsSeenRequest request);
 
         @POST("documents/kyc/upload")
         Call<okhttp3.ResponseBody> uploadKycDocument(@Body KycUploadRequest request);

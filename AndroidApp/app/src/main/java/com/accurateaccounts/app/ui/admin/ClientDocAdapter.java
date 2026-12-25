@@ -12,7 +12,9 @@ import com.accurateaccounts.app.R;
 import com.accurateaccounts.app.models.User;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ClientDocAdapter extends RecyclerView.Adapter<ClientDocAdapter.ClientViewHolder> {
 
@@ -22,6 +24,7 @@ public class ClientDocAdapter extends RecyclerView.Adapter<ClientDocAdapter.Clie
 
     private final List<User> fullList = new ArrayList<>();
     private final List<User> displayList = new ArrayList<>();
+    private final Map<Integer, Integer> unseenCountByClient = new HashMap<>();
     private final OnClientClickListener listener;
 
     public ClientDocAdapter(List<User> clients, OnClientClickListener listener) {
@@ -35,6 +38,14 @@ public class ClientDocAdapter extends RecyclerView.Adapter<ClientDocAdapter.Clie
         if (clients != null) {
             fullList.addAll(clients);
             displayList.addAll(clients);
+        }
+        notifyDataSetChanged();
+    }
+
+    public void setUnseenCounts(Map<Integer, Integer> counts) {
+        unseenCountByClient.clear();
+        if (counts != null) {
+            unseenCountByClient.putAll(counts);
         }
         notifyDataSetChanged();
     }
@@ -72,7 +83,10 @@ public class ClientDocAdapter extends RecyclerView.Adapter<ClientDocAdapter.Clie
     @Override
     public void onBindViewHolder(@NonNull ClientViewHolder holder, int position) {
         User client = displayList.get(position);
-        holder.bind(client, listener);
+        int unseen = unseenCountByClient.containsKey(client.getClientId())
+                ? unseenCountByClient.get(client.getClientId())
+                : 0;
+        holder.bind(client, unseen, listener);
     }
 
     @Override
@@ -81,19 +95,29 @@ public class ClientDocAdapter extends RecyclerView.Adapter<ClientDocAdapter.Clie
     }
 
     static class ClientViewHolder extends RecyclerView.ViewHolder {
-        private final TextView tvInitial, tvCompanyName, tvContactPerson, tvContactInfo;
+        private final TextView tvInitial, tvCompanyName, tvUnseenBadge, tvContactPerson, tvContactInfo;
 
         public ClientViewHolder(@NonNull View itemView) {
             super(itemView);
             tvInitial = itemView.findViewById(R.id.tvDocClientInitial);
             tvCompanyName = itemView.findViewById(R.id.tvDocClientCompanyName);
+            tvUnseenBadge = itemView.findViewById(R.id.tvDocClientUnseenBadge);
             tvContactPerson = itemView.findViewById(R.id.tvDocClientContactPerson);
             tvContactInfo = itemView.findViewById(R.id.tvDocClientContactInfo);
         }
 
-        public void bind(User client, OnClientClickListener listener) {
+        public void bind(User client, int unseenCount, OnClientClickListener listener) {
             String displayName = client.getDisplayName();
             tvCompanyName.setText(displayName);
+
+            if (tvUnseenBadge != null) {
+                if (unseenCount > 0) {
+                    tvUnseenBadge.setVisibility(View.VISIBLE);
+                    tvUnseenBadge.setText(String.valueOf(unseenCount));
+                } else {
+                    tvUnseenBadge.setVisibility(View.GONE);
+                }
+            }
 
             if (displayName != null && !displayName.trim().isEmpty()) {
                 tvInitial.setText(displayName.trim().substring(0, 1).toUpperCase());

@@ -65,6 +65,22 @@
                     android:ellipsize="end" />
 
                 <TextView
+                    android:id="@+id/tvDocClientUnseenBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_badge_red"
+                    android:minWidth="22dp"
+                    android:paddingHorizontal="7dp"
+                    android:paddingVertical="2dp"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/tvDocClientBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

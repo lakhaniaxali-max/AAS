@@ -33,7 +33,11 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.accurateaccounts.app.R;
 import com.accurateaccounts.app.api.ApiClient;
+import com.accurateaccounts.app.models.DocumentUnseenSummaryResponse;
+import com.accurateaccounts.app.models.MarkDocumentsSeenRequest;
+import com.accurateaccounts.app.ui.main.MainActivity;
 import com.accurateaccounts.app.utils.ResponsiveHelper;
+import com.accurateaccounts.app.utils.SessionManager;
 import com.accurateaccounts.app.models.ClientDocumentsResponse;
 import com.accurateaccounts.app.models.DocumentDownloadResponse;
 import com.accurateaccounts.app.models.SheetUploadRequest;
@@ -47,7 +51,9 @@ import com.google.android.material.textfield.TextInputLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import okhttp3.ResponseBody;
 import retrofit2.Call;
@@ -81,10 +87,15 @@ public class AdminDocumentsFragment extends Fragment {
 
     // KYC Identity Views (Aadhar & PAN)
     private TextView tvAdminAadharStatus, tvAdminAadharMeta, tvAdminPanStatus, tvAdminPanMeta;
+    private TextView tvAdminAadharNewBadge, tvAdminPanNewBadge;
     private LinearLayout layoutAdminAadharActions, layoutAdminPanActions;
     private MaterialButton btnAdminViewAadhar, btnAdminDownloadAadhar;
     private MaterialButton btnAdminViewPan, btnAdminDownloadPan;
     private int aadharDocId = -1, panDocId = -1;
+
+    // Session & Unseen Tracking
+    private SessionManager sessionManager;
+    private final List<MarkDocumentsSeenRequest.DocRef> detailUnseenDocs = new ArrayList<>();
 
     // Financial Statements (Balance Sheet & P&L)
     private TextView tvAdminBalanceSheetStatus, tvAdminBalanceSheetMeta, tvAdminProfitLossStatus, tvAdminProfitLossMeta;
@@ -134,6 +145,7 @@ public class AdminDocumentsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_admin_documents, container, false);
+        sessionManager = new SessionManager(requireContext());
 
         initViews(view);
         setupListeners();
@@ -175,12 +187,14 @@ public class AdminDocumentsFragment extends Fragment {
         // KYC
         tvAdminAadharStatus = view.findViewById(R.id.tvAdminAadharStatus);
         tvAdminAadharMeta = view.findViewById(R.id.tvAdminAadharMeta);
+        tvAdminAadharNewBadge = view.findViewById(R.id.tvAdminAadharNewBadge);
         layoutAdminAadharActions = view.findViewById(R.id.layoutAdminAadharActions);
         btnAdminViewAadhar = view.findViewById(R.id.btnAdminViewAadhar);
         btnAdminDownloadAadhar = view.findViewById(R.id.btnAdminDownloadAadhar);
 
         tvAdminPanStatus = view.findViewById(R.id.tvAdminPanStatus);
         tvAdminPanMeta = view.findViewById(R.id.tvAdminPanMeta);
+        tvAdminPanNewBadge = view.findViewById(R.id.tvAdminPanNewBadge);
         layoutAdminPanActions = view.findViewById(R.id.layoutAdminPanActions);
         btnAdminViewPan = view.findViewById(R.id.btnAdminViewPan);
         btnAdminDownloadPan = view.findViewById(R.id.btnAdminDownloadPan);
@@ -241,17 +255,29 @@ public class AdminDocumentsFragment extends Fragment {
 
         // KYC Actions (Admin can only View & Download client KYC; only client can delete)
         btnAdminViewAadhar.setOnClickListener(v -> {
-            if (aadharDocId > 0) fetchDoc("important", aadharDocId, false);
+            if (aadharDocId > 0) {
+                markSingleDocSeen("important", aadharDocId, tvAdminAadharNewBadge);
+                fetchDoc("important", aadharDocId, false);
+            }
         });
         btnAdminDownloadAadhar.setOnClickListener(v -> {
-            if (aadharDocId > 0) fetchDoc("important", aadharDocId, true);
+            if (aadharDocId > 0) {
+                markSingleDocSeen("important", aadharDocId, tvAdminAadharNewBadge);
+                fetchDoc("important", aadharDocId, true);
+            }
         });
 
         btnAdminViewPan.setOnClickListener(v -> {
-            if (panDocId > 0) fetchDoc("important", panDocId, false);
+            if (panDocId > 0) {
+                markSingleDocSeen("important", panDocId, tvAdminPanNewBadge);
+                fetchDoc("important", panDocId, false);
+            }
         });
         btnAdminDownloadPan.setOnClickListener(v -> {
-            if (panDocId > 0) fetchDoc("important", panDocId, true);
+            if (panDocId > 0) {
+                markSingleDocSeen("important", panDocId, tvAdminPanNewBadge);
+                fetchDoc("important", panDocId, true);
+            }
         });
 
         // Financial Sheet Actions
@@ -337,6 +363,7 @@ public class AdminDocumentsFragment extends Fragment {
     }
 
     private void showClientsListView() {
+        markAllDetailDocsSeen();
         isDetailViewActive = false;
         selectedClient = null;
         if (detailBackCallback != null) {
@@ -372,6 +399,7 @@ public class AdminDocumentsFragment extends Fragment {
                     tvClientCountBadge.setText("Clients (" + allClients.size() + ")");
                     layoutEmptyClientsState.setVisibility(View.GONE);
                     rvAdminClientsList.setVisibility(View.VISIBLE);
+                    fetchClientUnseenBadges();
                 } else {
                     clientDocAdapter.setClients(allClients);
                     tvClientCountBadge.setText("Clients (0)");
@@ -395,14 +423,44 @@ public class AdminDocumentsFragment extends Fragment {
         });
     }
 
+    private void fetchClientUnseenBadges() {
+        if (sessionManager == null) return;
+        int authId = sessionManager.getAuthId();
+        String role = sessionManager.getUserRole();
+        if (authId <= 0 || role == null || role.isEmpty()) return;
+
+        ApiClient.getService().getUnseenDocumentsSummary(authId, role, 0).enqueue(new Callback<DocumentUnseenSummaryResponse>() {
+            @Override
+            public void onResponse(Call<DocumentUnseenSummaryResponse> call, Response<DocumentUnseenSummaryResponse> response) {
+                if (!isAdded() || !response.isSuccessful() || response.body() == null) return;
+                DocumentUnseenSummaryResponse summary = response.body();
+                Map<Integer, Integer> counts = new HashMap<>();
+                if (summary.getClients() != null) {
+                    for (DocumentUnseenSummaryResponse.ClientUnseen cu : summary.getClients()) {
+                        counts.put(cu.getClientId(), cu.getUnseenCount());
+                    }
+                }
+                clientDocAdapter.setUnseenCounts(counts);
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).updateDocumentsBadge(summary.getTotalUnseen());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<DocumentUnseenSummaryResponse> call, Throwable t) {}
+        });
+    }
+
     // =========================================================================
     // DATA FETCHING: DOCUMENTS FOR SELECTED CLIENT
     // =========================================================================
 
     private void loadDocumentsForClient(int clientId) {
         pbDetailDocsLoading.setVisibility(View.VISIBLE);
+        int authId = sessionManager != null ? sessionManager.getAuthId() : 0;
+        String role = sessionManager != null ? sessionManager.getUserRole() : "employee";
 
-        ApiClient.getService().getClientDocuments(clientId).enqueue(new Callback<ClientDocumentsResponse>() {
+        ApiClient.getService().getClientDocuments(clientId, authId, role).enqueue(new Callback<ClientDocumentsResponse>() {
             @Override
             public void onResponse(Call<ClientDocumentsResponse> call, Response<ClientDocumentsResponse> response) {
                 pbDetailDocsLoading.setVisibility(View.GONE);
@@ -430,6 +488,7 @@ public class AdminDocumentsFragment extends Fragment {
     }
 
     private void renderClientDocuments(@Nullable ClientDocumentsResponse data) {
+        detailUnseenDocs.clear();
         ClientDocumentsResponse.DocRecord aadharDoc = null;
         ClientDocumentsResponse.DocRecord panDoc = null;
         ClientDocumentsResponse.DocRecord balanceDoc = null;
@@ -458,6 +517,15 @@ public class AdminDocumentsFragment extends Fragment {
             tvAdminAadharStatus.setBackgroundColor(Color.parseColor("#ECFDF5"));
             tvAdminAadharMeta.setText("Uploaded • " + formatDate(aadharDoc.getCreatedAt()));
             layoutAdminAadharActions.setVisibility(View.VISIBLE);
+            if (tvAdminAadharNewBadge != null) {
+                if (aadharDoc.isUnseen()) {
+                    tvAdminAadharNewBadge.setVisibility(View.VISIBLE);
+                    tvAdminAadharNewBadge.setText("1");
+                    detailUnseenDocs.add(new MarkDocumentsSeenRequest.DocRef("important", aadharDocId));
+                } else {
+                    tvAdminAadharNewBadge.setVisibility(View.GONE);
+                }
+            }
         } else {
             aadharDocId = -1;
             tvAdminAadharStatus.setText("Not Uploaded");
@@ -465,6 +533,7 @@ public class AdminDocumentsFragment extends Fragment {
             tvAdminAadharStatus.setBackgroundColor(Color.parseColor("#FEF3C7"));
             tvAdminAadharMeta.setText("Not uploaded yet");
             layoutAdminAadharActions.setVisibility(View.GONE);
+            if (tvAdminAadharNewBadge != null) tvAdminAadharNewBadge.setVisibility(View.GONE);
         }
 
         // 2. PAN CARD (KYC - Uploaded by Client)
@@ -475,6 +544,15 @@ public class AdminDocumentsFragment extends Fragment {
             tvAdminPanStatus.setBackgroundColor(Color.parseColor("#ECFDF5"));
             tvAdminPanMeta.setText("Uploaded • " + formatDate(panDoc.getCreatedAt()));
             layoutAdminPanActions.setVisibility(View.VISIBLE);
+            if (tvAdminPanNewBadge != null) {
+                if (panDoc.isUnseen()) {
+                    tvAdminPanNewBadge.setVisibility(View.VISIBLE);
+                    tvAdminPanNewBadge.setText("1");
+                    detailUnseenDocs.add(new MarkDocumentsSeenRequest.DocRef("important", panDocId));
+                } else {
+                    tvAdminPanNewBadge.setVisibility(View.GONE);
+                }
+            }
         } else {
             panDocId = -1;
             tvAdminPanStatus.setText("Not Uploaded");
@@ -482,6 +560,7 @@ public class AdminDocumentsFragment extends Fragment {
             tvAdminPanStatus.setBackgroundColor(Color.parseColor("#FEF3C7"));
             tvAdminPanMeta.setText("Not uploaded yet");
             layoutAdminPanActions.setVisibility(View.GONE);
+            if (tvAdminPanNewBadge != null) tvAdminPanNewBadge.setVisibility(View.GONE);
         }
 
         // 3. BALANCE SHEET (Financial Sheet)
@@ -545,6 +624,7 @@ public class AdminDocumentsFragment extends Fragment {
 
         TextView tvIcon = card.findViewById(R.id.tvSheetIcon);
         TextView tvName = card.findViewById(R.id.tvSheetName);
+        TextView tvNewBadge = card.findViewById(R.id.tvSheetNewBadge);
         TextView tvMeta = card.findViewById(R.id.tvSheetMeta);
         TextView tvStatus = card.findViewById(R.id.tvSheetStatus);
         LinearLayout layoutActions = card.findViewById(R.id.layoutSheetActions);
@@ -556,6 +636,16 @@ public class AdminDocumentsFragment extends Fragment {
         tvName.setText(other.getDocName());
         tvMeta.setText("Uploaded • " + formatDate(other.getCreatedAt()) + " (" + (isPdf ? "PDF" : "Image") + ")");
 
+        if (tvNewBadge != null) {
+            if (other.isUnseen()) {
+                tvNewBadge.setVisibility(View.VISIBLE);
+                tvNewBadge.setText("1");
+                detailUnseenDocs.add(new MarkDocumentsSeenRequest.DocRef("other", other.getDocId()));
+            } else {
+                tvNewBadge.setVisibility(View.GONE);
+            }
+        }
+
         tvStatus.setText(isPdf ? "PDF" : "IMAGE");
         tvStatus.setTextColor(Color.parseColor(isPdf ? "#DC2626" : "#2563EB"));
         tvStatus.setBackgroundColor(Color.parseColor(isPdf ? "#FEF2F2" : "#EFF6FF"));
@@ -563,8 +653,14 @@ public class AdminDocumentsFragment extends Fragment {
         btnView.setText("👁 View");
         btnDownload.setText("⬇ Download");
 
-        btnView.setOnClickListener(v -> fetchDoc("other", other.getDocId(), false));
-        btnDownload.setOnClickListener(v -> fetchDoc("other", other.getDocId(), true));
+        btnView.setOnClickListener(v -> {
+            markSingleDocSeen("other", other.getDocId(), tvNewBadge);
+            fetchDoc("other", other.getDocId(), false);
+        });
+        btnDownload.setOnClickListener(v -> {
+            markSingleDocSeen("other", other.getDocId(), tvNewBadge);
+            fetchDoc("other", other.getDocId(), true);
+        });
 
         // Use the pre-aligned Delete button inside layoutSheetActions (weightSum=3)
         MaterialButton btnDelete = card.findViewById(R.id.btnSheetDelete);
@@ -649,7 +745,9 @@ public class AdminDocumentsFragment extends Fragment {
             }
 
             String dataUri = "data:application/pdf;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP);
-            SheetUploadRequest req = new SheetUploadRequest(selectedClient.getClientId(), docType, docType, dataUri, "application/pdf");
+            String uploaderRole = sessionManager != null ? sessionManager.getUserRole() : "employee";
+            int uploaderAuthId = sessionManager != null ? sessionManager.getAuthId() : 0;
+            SheetUploadRequest req = new SheetUploadRequest(selectedClient.getClientId(), docType, docType, dataUri, "application/pdf", uploaderRole, uploaderAuthId);
 
             ApiClient.getService().uploadPdfSheet(req).enqueue(new Callback<ResponseBody>() {
                 @Override
@@ -808,7 +906,9 @@ public class AdminDocumentsFragment extends Fragment {
             }
 
             String dataUri = "data:" + mimeType + ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP);
-            SheetUploadRequest req = new SheetUploadRequest(selectedClient.getClientId(), null, docName, dataUri, mimeType);
+            String uploaderRole = sessionManager != null ? sessionManager.getUserRole() : "employee";
+            int uploaderAuthId = sessionManager != null ? sessionManager.getAuthId() : 0;
+            SheetUploadRequest req = new SheetUploadRequest(selectedClient.getClientId(), null, docName, dataUri, mimeType, uploaderRole, uploaderAuthId);
 
             ApiClient.getService().uploadPdfSheet(req).enqueue(new Callback<ResponseBody>() {
                 @Override
@@ -881,5 +981,62 @@ public class AdminDocumentsFragment extends Fragment {
         if (isoDate == null) return "Recent";
         if (isoDate.length() >= 10) return isoDate.substring(0, 10);
         return isoDate;
+    }
+
+    private void markSingleDocSeen(String source, int docId, @Nullable TextView badgeView) {
+        if (badgeView != null) {
+            badgeView.setVisibility(View.GONE);
+        }
+        if (sessionManager == null || sessionManager.getAuthId() <= 0 || docId <= 0) return;
+
+        List<MarkDocumentsSeenRequest.DocRef> list = new ArrayList<>();
+        list.add(new MarkDocumentsSeenRequest.DocRef(source, docId));
+        MarkDocumentsSeenRequest req = new MarkDocumentsSeenRequest(sessionManager.getAuthId(), list);
+        ApiClient.getService().markDocumentsSeen(req).enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
+                if (isAdded() && getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).checkUnreadDocuments();
+                }
+            }
+            @Override public void onFailure(Call<ResponseBody> call, Throwable t) {}
+        });
+    }
+
+    private void markAllDetailDocsSeen() {
+        if (sessionManager == null || sessionManager.getAuthId() <= 0 || detailUnseenDocs.isEmpty()) return;
+        List<MarkDocumentsSeenRequest.DocRef> copy = new ArrayList<>(detailUnseenDocs);
+        detailUnseenDocs.clear();
+        MarkDocumentsSeenRequest req = new MarkDocumentsSeenRequest(sessionManager.getAuthId(), copy);
+        ApiClient.getService().markDocumentsSeen(req).enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
+                if (isAdded()) {
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).checkUnreadDocuments();
+                    }
+                    if (!isDetailViewActive) {
+                        fetchClientUnseenBadges();
+                    }
+                }
+            }
+            @Override public void onFailure(Call<ResponseBody> call, Throwable t) {}
+        });
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (isDetailViewActive) {
+            markAllDetailDocsSeen();
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (isDetailViewActive) {
+            markAllDetailDocsSeen();
+        }
     }
 }

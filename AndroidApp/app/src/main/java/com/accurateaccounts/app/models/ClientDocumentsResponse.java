@@ -36,12 +36,17 @@ public class ClientDocumentsResponse {
         @SerializedName("mime_type")
         private String mimeType;
 
+        @SerializedName("is_unseen")
+        private boolean isUnseen;
+
         public int getDocId() { return docId; }
         public String getDocType() { return docType; }
         public String getDocName() { return docName != null ? docName : docType; }
         public String getCreatedAt() { return createdAt; }
         public boolean hasFile() { return hasFile; }
         public String getMimeType() { return mimeType; }
+        public boolean isUnseen() { return isUnseen; }
+        public void setUnseen(boolean unseen) { isUnseen = unseen; }
     }
 }
 

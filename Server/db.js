@@ -61,6 +61,20 @@ function ensureSoftDeleteColumns() {
                         ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
                     `);
                 }
+                await client.query(`
+                    ALTER TABLE important_documents ADD COLUMN IF NOT EXISTS uploaded_by_role VARCHAR(20);
+                    ALTER TABLE important_documents ADD COLUMN IF NOT EXISTS uploaded_by_auth_id INT;
+                    ALTER TABLE other_documents ADD COLUMN IF NOT EXISTS uploaded_by_role VARCHAR(20);
+                    ALTER TABLE other_documents ADD COLUMN IF NOT EXISTS uploaded_by_auth_id INT;
+                    CREATE TABLE IF NOT EXISTS document_seen (
+                        seen_id SERIAL PRIMARY KEY,
+                        auth_id INT NOT NULL,
+                        source VARCHAR(20) NOT NULL,
+                        doc_id INT NOT NULL,
+                        seen_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE (auth_id, source, doc_id)
+                    );
+                `);
                 console.log("✅ PostgreSQL pool initialized and connection verified.");
             } finally {
                 client.release();

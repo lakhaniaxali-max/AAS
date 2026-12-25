@@ -2,22 +2,45 @@ const express = require("express");
 const dataCache = require("./dataCache");
 const router = express.Router();
 
-module.exports = (db) => {
+module.exports = (db, io) => {
+  const ensureReady = async () => {
+    if (typeof db.ensureSoftDeleteColumns === "function") {
+      await db.ensureSoftDeleteColumns();
+    }
+  };
+
+  const resetSeen = async (source, docId) => {
+    await db.query("DELETE FROM document_seen WHERE source = $1 AND doc_id = $2", [source, docId]);
+  };
+
+  const emitDocUpdate = (payload) => {
+    if (io) {
+      io.emit("documents_updated", payload);
+    }
+  };
+
   // Legacy route kept for compatibility
   router.post("/uploadimportant", async (req, res) => {
-    const { doc_id, fileUrl } = req.body;
+    const { doc_id, fileUrl, uploaded_by_role, uploaded_by_auth_id } = req.body;
 
     if (!doc_id || !fileUrl) {
       return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
     try {
+      await ensureReady();
       const { rows } = await db.query("SELECT * FROM important_documents WHERE doc_id = $1", [doc_id]);
       if (rows.length === 0) {
         return res.status(404).json({ success: false, message: "Document not found" });
       }
 
-      await db.query("UPDATE important_documents SET doc_data = $1 WHERE doc_id = $2", [fileUrl, doc_id]);
+      const roleVal = uploaded_by_role || "employee";
+      await db.query(
+        "UPDATE important_documents SET doc_data = $1, uploaded_by_role = $2, uploaded_by_auth_id = $3, created_at = CURRENT_TIMESTAMP WHERE doc_id = $4",
+        [fileUrl, roleVal, uploaded_by_auth_id || null, doc_id]
+      );
+      await resetSeen("important", doc_id);
+      emitDocUpdate({ client_id: rows[0].client_id, doc_id, source: "important", uploaded_by_role: roleVal });
       dataCache.refresh().catch(() => {});
       res.json({ success: true, message: "Updated successfully" });
     } catch (err) {
@@ -26,42 +49,223 @@ module.exports = (db) => {
     }
   });
 
+  // Unseen uploaded documents summary for bottom nav, client directory badges & client portal
+  router.get("/documents/unseen-summary", async (req, res) => {
+    const authId = parseInt(req.query.auth_id, 10) || 0;
+    const role = (req.query.role || "").toLowerCase().trim();
+    const clientId = parseInt(req.query.client_id, 10) || 0;
+
+    if (!authId || !role) {
+      return res.status(200).json({ total_unseen: 0, clients: [], important_doc_ids: [], other_doc_ids: [] });
+    }
+
+    try {
+      await ensureReady();
+
+      if (role === "client") {
+        if (!clientId) {
+          return res.status(200).json({ total_unseen: 0, clients: [], important_doc_ids: [], other_doc_ids: [] });
+        }
+
+        const impRes = await db.query(
+          `SELECT doc_id FROM important_documents d
+           WHERE d.client_id = $1
+             AND d.uploaded_by_role IN ('admin', 'employee')
+             AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+             AND NOT EXISTS (
+               SELECT 1 FROM document_seen ds
+               WHERE ds.auth_id = $2 AND ds.source = 'important' AND ds.doc_id = d.doc_id
+             )`,
+          [clientId, authId]
+        );
+
+        const otherRes = await db.query(
+          `SELECT doc_id FROM other_documents d
+           WHERE d.client_id = $1
+             AND d.uploaded_by_role IN ('admin', 'employee')
+             AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+             AND NOT EXISTS (
+               SELECT 1 FROM document_seen ds
+               WHERE ds.auth_id = $2 AND ds.source = 'other' AND ds.doc_id = d.doc_id
+             )`,
+          [clientId, authId]
+        );
+
+        const impIds = impRes.rows.map((r) => r.doc_id);
+        const otherIds = otherRes.rows.map((r) => r.doc_id);
+        const total = impIds.length + otherIds.length;
+
+        return res.status(200).json({
+          total_unseen: total,
+          clients: total > 0 ? [{ client_id: clientId, unseen_count: total, important_doc_ids: impIds, other_doc_ids: otherIds }] : [],
+          important_doc_ids: impIds,
+          other_doc_ids: otherIds
+        });
+      }
+
+      if (role === "admin" || role === "employee") {
+        const impRes = await db.query(
+          `SELECT d.doc_id, d.client_id
+           FROM important_documents d
+           JOIN clients c ON c.client_id = d.client_id
+           WHERE COALESCE(c.is_deleted, FALSE) = FALSE
+             AND d.uploaded_by_role = 'client'
+             AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+             AND NOT EXISTS (
+               SELECT 1 FROM document_seen ds
+               WHERE ds.auth_id = $1 AND ds.source = 'important' AND ds.doc_id = d.doc_id
+             )`,
+          [authId]
+        );
+
+        const otherRes = await db.query(
+          `SELECT d.doc_id, d.client_id
+           FROM other_documents d
+           JOIN clients c ON c.client_id = d.client_id
+           WHERE COALESCE(c.is_deleted, FALSE) = FALSE
+             AND d.uploaded_by_role = 'client'
+             AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+             AND NOT EXISTS (
+               SELECT 1 FROM document_seen ds
+               WHERE ds.auth_id = $1 AND ds.source = 'other' AND ds.doc_id = d.doc_id
+             )`,
+          [authId]
+        );
+
+        const clientMap = new Map();
+        const impIds = [];
+        const otherIds = [];
+
+        const getEntry = (cid) => {
+          if (!clientMap.has(cid)) {
+            clientMap.set(cid, { client_id: cid, unseen_count: 0, important_doc_ids: [], other_doc_ids: [] });
+          }
+          return clientMap.get(cid);
+        };
+
+        for (const r of impRes.rows) {
+          impIds.push(r.doc_id);
+          const entry = getEntry(r.client_id);
+          entry.important_doc_ids.push(r.doc_id);
+          entry.unseen_count++;
+        }
+
+        for (const r of otherRes.rows) {
+          otherIds.push(r.doc_id);
+          const entry = getEntry(r.client_id);
+          entry.other_doc_ids.push(r.doc_id);
+          entry.unseen_count++;
+        }
+
+        return res.status(200).json({
+          total_unseen: impIds.length + otherIds.length,
+          clients: Array.from(clientMap.values()),
+          important_doc_ids: impIds,
+          other_doc_ids: otherIds
+        });
+      }
+
+      return res.status(200).json({ total_unseen: 0, clients: [], important_doc_ids: [], other_doc_ids: [] });
+    } catch (err) {
+      console.error("Error fetching unseen document summary:", err);
+      res.status(500).json({ error: "Failed to fetch unseen documents summary" });
+    }
+  });
+
+  // Mark one or more documents as seen for the current user (auth_id)
+  router.post("/documents/mark-seen", async (req, res) => {
+    const authId = parseInt(req.body.auth_id, 10) || 0;
+    const documents = Array.isArray(req.body.documents) ? req.body.documents : [];
+
+    if (!authId || documents.length === 0) {
+      return res.status(200).json({ success: true, marked: 0 });
+    }
+
+    try {
+      await ensureReady();
+      let marked = 0;
+      for (const item of documents) {
+        const source = item && item.source === "other" ? "other" : "important";
+        const docId = parseInt(item && item.doc_id, 10);
+        if (!docId) continue;
+        await db.query(
+          `INSERT INTO document_seen (auth_id, source, doc_id, seen_at)
+           VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+           ON CONFLICT (auth_id, source, doc_id)
+           DO UPDATE SET seen_at = CURRENT_TIMESTAMP`,
+          [authId, source, docId]
+        );
+        marked++;
+      }
+      res.status(200).json({ success: true, marked });
+    } catch (err) {
+      console.error("Error marking documents seen:", err);
+      res.status(500).json({ success: false, message: "Failed to mark documents seen" });
+    }
+  });
+
   // Live GET all documents for a specific client (Financial Sheets + KYC Docs)
   router.get("/documents/client/:clientId", async (req, res) => {
     const clientId = parseInt(req.params.clientId, 10);
+    const authId = parseInt(req.query.auth_id, 10) || 0;
+    const role = (req.query.role || "").toLowerCase().trim();
+
     if (!clientId) {
       return res.status(400).json({ error: "Invalid client ID" });
     }
 
     try {
+      await ensureReady();
+      const targetRoles = role === "client" ? ["admin", "employee"] : ["client"];
+
       const impRes = await db.query(
-        `SELECT doc_id, doc_type, client_id, folder_id, created_at,
-                (doc_data IS NOT NULL AND LENGTH(TRIM(doc_data)) > 0) AS has_file,
+        `SELECT d.doc_id, d.doc_type, d.client_id, d.folder_id, d.created_at, d.uploaded_by_role,
+                (d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0) AS has_file,
                 CASE
-                  WHEN doc_data LIKE 'data:image/png%' THEN 'image/png'
-                  WHEN doc_data LIKE 'data:image/jpeg%' OR doc_data LIKE 'data:image/jpg%' THEN 'image/jpeg'
-                  WHEN doc_data LIKE 'data:application/pdf%' THEN 'application/pdf'
+                  WHEN $2 > 0
+                   AND d.uploaded_by_role = ANY($3::text[])
+                   AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+                   AND NOT EXISTS (
+                     SELECT 1 FROM document_seen ds
+                     WHERE ds.auth_id = $2 AND ds.source = 'important' AND ds.doc_id = d.doc_id
+                   )
+                  THEN TRUE ELSE FALSE
+                END AS is_unseen,
+                CASE
+                  WHEN d.doc_data LIKE 'data:image/png%' THEN 'image/png'
+                  WHEN d.doc_data LIKE 'data:image/jpeg%' OR d.doc_data LIKE 'data:image/jpg%' THEN 'image/jpeg'
+                  WHEN d.doc_data LIKE 'data:application/pdf%' THEN 'application/pdf'
                   ELSE 'text/plain'
                 END AS mime_type
-         FROM important_documents
-         WHERE client_id = $1
-         ORDER BY created_at DESC`,
-        [clientId]
+         FROM important_documents d
+         WHERE d.client_id = $1
+         ORDER BY d.created_at DESC`,
+        [clientId, authId, targetRoles]
       );
 
       const otherRes = await db.query(
-        `SELECT doc_id, doc_name, client_id, folder_id, created_at,
-                (doc_data IS NOT NULL AND LENGTH(TRIM(doc_data)) > 0) AS has_file,
+        `SELECT d.doc_id, d.doc_name, d.client_id, d.folder_id, d.created_at, d.uploaded_by_role,
+                (d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0) AS has_file,
                 CASE
-                  WHEN doc_data LIKE 'data:image/png%' THEN 'image/png'
-                  WHEN doc_data LIKE 'data:image/jpeg%' OR doc_data LIKE 'data:image/jpg%' THEN 'image/jpeg'
-                  WHEN doc_data LIKE 'data:application/pdf%' THEN 'application/pdf'
+                  WHEN $2 > 0
+                   AND d.uploaded_by_role = ANY($3::text[])
+                   AND d.doc_data IS NOT NULL AND LENGTH(TRIM(d.doc_data)) > 0
+                   AND NOT EXISTS (
+                     SELECT 1 FROM document_seen ds
+                     WHERE ds.auth_id = $2 AND ds.source = 'other' AND ds.doc_id = d.doc_id
+                   )
+                  THEN TRUE ELSE FALSE
+                END AS is_unseen,
+                CASE
+                  WHEN d.doc_data LIKE 'data:image/png%' THEN 'image/png'
+                  WHEN d.doc_data LIKE 'data:image/jpeg%' OR d.doc_data LIKE 'data:image/jpg%' THEN 'image/jpeg'
+                  WHEN d.doc_data LIKE 'data:application/pdf%' THEN 'application/pdf'
                   ELSE 'text/plain'
                 END AS mime_type
-         FROM other_documents
-         WHERE client_id = $1
-         ORDER BY created_at DESC`,
-        [clientId]
+         FROM other_documents d
+         WHERE d.client_id = $1
+         ORDER BY d.created_at DESC`,
+        [clientId, authId, targetRoles]
       );
 
       res.status(200).json({
@@ -77,7 +281,7 @@ module.exports = (db) => {
 
   // Client KYC Upload (Strictly PAN Card & Aadhar Card in PNG or JPEG format)
   router.post("/documents/kyc/upload", async (req, res) => {
-    const { client_id, doc_type, file_data, mime_type } = req.body;
+    const { client_id, doc_type, file_data, mime_type, uploaded_by_auth_id } = req.body;
 
     if (!client_id || !doc_type || !file_data) {
       return res.status(400).json({ success: false, message: "client_id, doc_type, and file_data are required" });
@@ -101,6 +305,7 @@ module.exports = (db) => {
       : `data:${normalizedMime || "image/jpeg"};base64,${file_data}`;
 
     try {
+      await ensureReady();
       const existing = await db.query(
         "SELECT doc_id FROM important_documents WHERE client_id = $1 AND doc_type = $2",
         [client_id, doc_type]
@@ -110,17 +315,19 @@ module.exports = (db) => {
       if (existing.rows.length > 0) {
         docId = existing.rows[0].doc_id;
         await db.query(
-          "UPDATE important_documents SET doc_data = $1, created_at = CURRENT_TIMESTAMP WHERE doc_id = $2",
-          [storedData, docId]
+          "UPDATE important_documents SET doc_data = $1, uploaded_by_role = 'client', uploaded_by_auth_id = $2, created_at = CURRENT_TIMESTAMP WHERE doc_id = $3",
+          [storedData, uploaded_by_auth_id || null, docId]
         );
       } else {
         const inserted = await db.query(
-          "INSERT INTO important_documents (doc_type, client_id, doc_data) VALUES ($1, $2, $3) RETURNING doc_id",
-          [doc_type, client_id, storedData]
+          "INSERT INTO important_documents (doc_type, client_id, doc_data, uploaded_by_role, uploaded_by_auth_id) VALUES ($1, $2, $3, 'client', $4) RETURNING doc_id",
+          [doc_type, client_id, storedData, uploaded_by_auth_id || null]
         );
         docId = inserted.rows[0].doc_id;
       }
 
+      await resetSeen("important", docId);
+      emitDocUpdate({ client_id, doc_id: docId, source: "important", uploaded_by_role: "client" });
       dataCache.refresh().catch(() => {});
       res.status(200).json({
         success: true,
@@ -136,7 +343,7 @@ module.exports = (db) => {
 
   // Admin / Employee Upload Financial Sheet or Other Document (PDF / Images)
   router.post("/documents/sheet/upload", async (req, res) => {
-    const { client_id, doc_type, doc_name, file_data, mime_type } = req.body;
+    const { client_id, doc_type, doc_name, file_data, mime_type, uploaded_by_role, uploaded_by_auth_id } = req.body;
 
     if (!client_id || !file_data || (!doc_type && !doc_name)) {
       return res.status(400).json({ success: false, message: "client_id, sheet type/name, and file_data are required" });
@@ -165,6 +372,9 @@ module.exports = (db) => {
     }
 
     try {
+      await ensureReady();
+      const uploaderRole = (uploaded_by_role || "employee").toLowerCase().trim() === "admin" ? "admin" : "employee";
+
       if (doc_type && importantSheetTypes.includes(doc_type)) {
         const existing = await db.query(
           "SELECT doc_id FROM important_documents WHERE client_id = $1 AND doc_type = $2",
@@ -174,16 +384,18 @@ module.exports = (db) => {
         if (existing.rows.length > 0) {
           docId = existing.rows[0].doc_id;
           await db.query(
-            "UPDATE important_documents SET doc_data = $1, created_at = CURRENT_TIMESTAMP WHERE doc_id = $2",
-            [storedData, docId]
+            "UPDATE important_documents SET doc_data = $1, uploaded_by_role = $2, uploaded_by_auth_id = $3, created_at = CURRENT_TIMESTAMP WHERE doc_id = $4",
+            [storedData, uploaderRole, uploaded_by_auth_id || null, docId]
           );
         } else {
           const inserted = await db.query(
-            "INSERT INTO important_documents (doc_type, client_id, doc_data) VALUES ($1, $2, $3) RETURNING doc_id",
-            [doc_type, client_id, storedData]
+            "INSERT INTO important_documents (doc_type, client_id, doc_data, uploaded_by_role, uploaded_by_auth_id) VALUES ($1, $2, $3, $4, $5) RETURNING doc_id",
+            [doc_type, client_id, storedData, uploaderRole, uploaded_by_auth_id || null]
           );
           docId = inserted.rows[0].doc_id;
         }
+        await resetSeen("important", docId);
+        emitDocUpdate({ client_id, doc_id: docId, source: "important", uploaded_by_role: uploaderRole });
         dataCache.refresh().catch(() => {});
         return res.status(200).json({
           success: true,
@@ -193,14 +405,17 @@ module.exports = (db) => {
       } else {
         const name = (doc_name || doc_type || "Financial Sheet").trim();
         const inserted = await db.query(
-          "INSERT INTO other_documents (doc_name, client_id, doc_data) VALUES ($1, $2, $3) RETURNING doc_id",
-          [name, client_id, storedData]
+          "INSERT INTO other_documents (doc_name, client_id, doc_data, uploaded_by_role, uploaded_by_auth_id) VALUES ($1, $2, $3, $4, $5) RETURNING doc_id",
+          [name, client_id, storedData, uploaderRole, uploaded_by_auth_id || null]
         );
+        const docId = inserted.rows[0].doc_id;
+        await resetSeen("other", docId);
+        emitDocUpdate({ client_id, doc_id: docId, source: "other", uploaded_by_role: uploaderRole });
         dataCache.refresh().catch(() => {});
         return res.status(201).json({
           success: true,
           message: `${name} PDF uploaded successfully`,
-          doc_id: inserted.rows[0].doc_id
+          doc_id: docId
         });
       }
     } catch (err) {

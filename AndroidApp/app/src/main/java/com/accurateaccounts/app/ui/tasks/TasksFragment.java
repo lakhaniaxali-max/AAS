@@ -3,7 +3,7 @@ package com.accurateaccounts.app.ui.tasks;
 import android.app.DatePickerDialog;
 import android.app.Dialog;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -13,8 +13,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -52,14 +52,24 @@ import retrofit2.Response;
 
 public class TasksFragment extends Fragment {
 
+    private static final String TAB_PENDING = "Pending";
+    private static final String TAB_IN_PROGRESS = "In Progress";
+    private static final String TAB_COMPLETED = "Completed";
+
     private RecyclerView rvTasks;
     private TaskAdapter taskAdapter;
+    private final List<Task> allTasks = new ArrayList<>();
     private final List<Task> taskList = new ArrayList<>();
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressBar;
     private TextView tvEmpty;
     private MaterialButton btnAssignTask;
     private SessionManager sessionManager;
+
+    private LinearLayout tabPending, tabInProgress, tabCompleted;
+    private TextView tvTabPending, tvTabInProgress, tvTabCompleted;
+    private View dotTabPending, dotTabInProgress, dotTabCompleted;
+    private String selectedTab = TAB_PENDING;
 
     @Nullable
     @Override
@@ -72,6 +82,16 @@ public class TasksFragment extends Fragment {
         tvEmpty = view.findViewById(R.id.tvEmpty);
         btnAssignTask = view.findViewById(R.id.btnAssignTask);
 
+        tabPending = view.findViewById(R.id.tabTaskPending);
+        tabInProgress = view.findViewById(R.id.tabTaskInProgress);
+        tabCompleted = view.findViewById(R.id.tabTaskCompleted);
+        tvTabPending = view.findViewById(R.id.tvTabPending);
+        tvTabInProgress = view.findViewById(R.id.tvTabInProgress);
+        tvTabCompleted = view.findViewById(R.id.tvTabCompleted);
+        dotTabPending = view.findViewById(R.id.dotTabPending);
+        dotTabInProgress = view.findViewById(R.id.dotTabInProgress);
+        dotTabCompleted = view.findViewById(R.id.dotTabCompleted);
+
         sessionManager = new SessionManager(requireContext());
 
         // Strict Role Check: Only Admin can assign tasks; Employees and Clients CANNOT assign tasks
@@ -83,8 +103,16 @@ public class TasksFragment extends Fragment {
         }
 
         rvTasks.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
-        taskAdapter = new TaskAdapter(taskList);
+        taskAdapter = new TaskAdapter(taskList, (task, newStatus, position) -> {
+            task.setStatus(newStatus);
+            applyTabFilter();
+        });
         rvTasks.setAdapter(taskAdapter);
+
+        if (tabPending != null) tabPending.setOnClickListener(v -> switchTab(TAB_PENDING));
+        if (tabInProgress != null) tabInProgress.setOnClickListener(v -> switchTab(TAB_IN_PROGRESS));
+        if (tabCompleted != null) tabCompleted.setOnClickListener(v -> switchTab(TAB_COMPLETED));
+        updateTabStyles();
 
         if (swipeRefresh != null && rvTasks != null) {
             swipeRefresh.setOnChildScrollUpCallback((parent, child) -> rvTasks.canScrollVertically(-1));
@@ -95,6 +123,99 @@ public class TasksFragment extends Fragment {
         fetchTasks();
 
         return view;
+    }
+
+    private void switchTab(String newTab) {
+        if (selectedTab.equals(newTab)) return;
+        markDisplayedTasksSeen();
+        selectedTab = newTab;
+        updateTabStyles();
+        applyTabFilter();
+    }
+
+    private void updateTabStyles() {
+        if (getContext() == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        styleSingleTab(tabPending, tvTabPending, TAB_PENDING.equals(selectedTab), density);
+        styleSingleTab(tabInProgress, tvTabInProgress, TAB_IN_PROGRESS.equals(selectedTab), density);
+        styleSingleTab(tabCompleted, tvTabCompleted, TAB_COMPLETED.equals(selectedTab), density);
+    }
+
+    private void styleSingleTab(LinearLayout container, TextView label, boolean isActive, float density) {
+        if (container == null || label == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(10 * density);
+        if (isActive) {
+            bg.setColor(Color.parseColor("#2563EB"));
+            label.setTextColor(Color.WHITE);
+        } else {
+            bg.setColor(Color.parseColor("#F1F5F9"));
+            bg.setStroke((int) density, Color.parseColor("#E2E8F0"));
+            label.setTextColor(Color.parseColor("#475569"));
+        }
+        container.setBackground(bg);
+    }
+
+    private String normalizeStatus(@Nullable String rawStatus) {
+        if (rawStatus == null) return TAB_PENDING;
+        String s = rawStatus.trim();
+        if ("Completed".equalsIgnoreCase(s)) return TAB_COMPLETED;
+        if ("In Progress".equalsIgnoreCase(s) || "In-Progress".equalsIgnoreCase(s) || "In Process".equalsIgnoreCase(s)) {
+            return TAB_IN_PROGRESS;
+        }
+        return TAB_PENDING;
+    }
+
+    private void applyTabFilter() {
+        int pendingCount = 0, inProgressCount = 0, completedCount = 0;
+        boolean pendingNew = false, inProgressNew = false, completedNew = false;
+
+        taskList.clear();
+        for (Task t : allTasks) {
+            String norm = normalizeStatus(t.getStatus());
+            if (TAB_COMPLETED.equals(norm)) {
+                completedCount++;
+                if (t.isNew()) completedNew = true;
+            } else if (TAB_IN_PROGRESS.equals(norm)) {
+                inProgressCount++;
+                if (t.isNew()) inProgressNew = true;
+            } else {
+                pendingCount++;
+                if (t.isNew()) pendingNew = true;
+            }
+
+            if (selectedTab.equals(norm)) {
+                taskList.add(t);
+            }
+        }
+
+        if (tvTabPending != null) tvTabPending.setText("Pending (" + pendingCount + ")");
+        if (tvTabInProgress != null) tvTabInProgress.setText("In Progress (" + inProgressCount + ")");
+        if (tvTabCompleted != null) tvTabCompleted.setText("Completed (" + completedCount + ")");
+
+        if (dotTabPending != null) dotTabPending.setVisibility(pendingNew ? View.VISIBLE : View.GONE);
+        if (dotTabInProgress != null) dotTabInProgress.setVisibility(inProgressNew ? View.VISIBLE : View.GONE);
+        if (dotTabCompleted != null) dotTabCompleted.setVisibility(completedNew ? View.VISIBLE : View.GONE);
+
+        updateTabStyles();
+        if (taskAdapter != null) {
+            taskAdapter.notifyDataSetChanged();
+        }
+
+        if (tvEmpty != null) {
+            if (taskList.isEmpty()) {
+                tvEmpty.setVisibility(View.VISIBLE);
+                if (TAB_COMPLETED.equals(selectedTab)) {
+                    tvEmpty.setText("No completed tasks.");
+                } else if (TAB_IN_PROGRESS.equals(selectedTab)) {
+                    tvEmpty.setText("No in-progress tasks.");
+                } else {
+                    tvEmpty.setText("No pending tasks.");
+                }
+            } else {
+                tvEmpty.setVisibility(View.GONE);
+            }
+        }
     }
 
     private void showAssignTaskDialog() {
@@ -252,17 +373,15 @@ public class TasksFragment extends Fragment {
                 swipeRefresh.setRefreshing(false);
 
                 if (response.isSuccessful() && response.body() != null) {
-                    taskList.clear();
+                    allTasks.clear();
                     int userId = sessionManager.getUserId();
                     taskAdapter.setCurrentUserId(userId);
                     for (Task t : response.body()) {
                         boolean isNew = TaskPreferenceManager.isTaskNew(getContext(), userId, t.getTaskId());
                         t.setNew(isNew);
-                        taskList.add(t);
+                        allTasks.add(t);
                     }
-                    taskAdapter.notifyDataSetChanged();
-
-                    tvEmpty.setVisibility(taskList.isEmpty() ? View.VISIBLE : View.GONE);
+                    applyTabFilter();
                 } else {
                     Toast.makeText(getContext(), "Failed to load tasks", Toast.LENGTH_SHORT).show();
                 }
@@ -280,25 +399,26 @@ public class TasksFragment extends Fragment {
     @Override
     public void onPause() {
         super.onPause();
-        markAllCurrentTasksSeen();
+        markDisplayedTasksSeen();
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        markAllCurrentTasksSeen();
+        markDisplayedTasksSeen();
     }
 
-    private void markAllCurrentTasksSeen() {
+    private void markDisplayedTasksSeen() {
         if (getContext() == null || sessionManager == null || taskList.isEmpty()) return;
         int userId = sessionManager.getUserId();
         List<Integer> ids = new ArrayList<>();
         for (Task t : taskList) {
             ids.add(t.getTaskId());
+            t.setNew(false);
         }
         TaskPreferenceManager.markAllTasksAsSeen(getContext(), userId, ids);
         if (getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).clearTaskBadge();
+            ((MainActivity) getActivity()).checkUnreadTasks();
         }
     }
 }

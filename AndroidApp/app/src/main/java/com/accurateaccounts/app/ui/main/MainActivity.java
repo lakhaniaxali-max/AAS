@@ -9,6 +9,9 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 
 import com.accurateaccounts.app.R;
+import com.accurateaccounts.app.api.ApiClient;
+import com.accurateaccounts.app.api.SocketManager;
+import com.accurateaccounts.app.models.DocumentUnseenSummaryResponse;
 import com.accurateaccounts.app.ui.admin.AdminDashboardFragment;
 import com.accurateaccounts.app.ui.admin.AdminDocumentsFragment;
 import com.accurateaccounts.app.ui.admin.ManageUsersFragment;
@@ -22,11 +25,20 @@ import com.accurateaccounts.app.utils.SessionManager;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import io.socket.client.Socket;
+import io.socket.emitter.Emitter;
+
 public class MainActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
     private MaterialToolbar toolbar;
     private BottomNavigationView bottomNav;
+    private Socket mSocket;
+    private final Emitter.Listener onDocumentsUpdated = args -> runOnUiThread(() -> {
+        if (!isFinishing() && !isDestroyed()) {
+            checkUnreadDocuments();
+        }
+    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -90,8 +102,10 @@ public class MainActivity extends AppCompatActivity {
         // Role-based initial fragment router
         loadRoleDashboard(role);
 
-        // Check for any unread/new tasks for current user and show red dot badge
+        // Check for any unread/new tasks & documents for current user and show red dot badges
         checkUnreadTasks();
+        checkUnreadDocuments();
+        setupSocketListeners();
 
         bottomNav.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
@@ -245,6 +259,71 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         checkUnreadTasks();
+        checkUnreadDocuments();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (mSocket != null) {
+            mSocket.off("documents_updated", onDocumentsUpdated);
+        }
+    }
+
+    private void setupSocketListeners() {
+        try {
+            mSocket = SocketManager.getSocket();
+            if (mSocket != null) {
+                mSocket.off("documents_updated", onDocumentsUpdated);
+                mSocket.on("documents_updated", onDocumentsUpdated);
+                if (!mSocket.connected()) {
+                    mSocket.connect();
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public void updateDocumentsBadge(int unseenCount) {
+        if (bottomNav == null) return;
+        if (unseenCount > 0) {
+            com.google.android.material.badge.BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_documents);
+            badge.setBackgroundColor(android.graphics.Color.parseColor("#EF4444"));
+            badge.setVisible(true);
+            badge.clearNumber();
+        } else {
+            bottomNav.removeBadge(R.id.nav_documents);
+        }
+    }
+
+    public void clearDocumentsBadge() {
+        if (bottomNav != null) {
+            bottomNav.removeBadge(R.id.nav_documents);
+        }
+    }
+
+    public void checkUnreadDocuments() {
+        if (sessionManager == null) return;
+        int authId = sessionManager.getAuthId();
+        String role = sessionManager.getUserRole();
+        int clientId = sessionManager.getClientId();
+        if (authId <= 0 || role == null || role.isEmpty()) {
+            clearDocumentsBadge();
+            return;
+        }
+
+        ApiClient.getService().getUnseenDocumentsSummary(authId, role, clientId > 0 ? clientId : 0)
+                .enqueue(new retrofit2.Callback<DocumentUnseenSummaryResponse>() {
+                    @Override
+                    public void onResponse(retrofit2.Call<DocumentUnseenSummaryResponse> call,
+                                           retrofit2.Response<DocumentUnseenSummaryResponse> response) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            updateDocumentsBadge(response.body().getTotalUnseen());
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<DocumentUnseenSummaryResponse> call, Throwable t) {}
+                });
     }
 
     public void updateTaskBadge(int newTasksCount) {
