@@ -1,8 +1,10 @@
 package com.accurateaccounts.app.ui.common;
 
 import android.app.Dialog;
+import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -14,6 +16,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -202,6 +205,63 @@ public class DocumentViewerHelper {
         } catch (Exception e) {
             Toast.makeText(context, "Download failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /**
+     * Resolves a human-readable file name from a content/file Uri.
+     */
+    public static String resolveDisplayFileName(Context context, Uri uri) {
+        if (context == null || uri == null) return "Selected file";
+        try {
+            ContentResolver cr = context.getContentResolver();
+            try (Cursor cursor = cr.query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0) {
+                        String name = cursor.getString(idx);
+                        if (name != null && !name.trim().isEmpty()) return name;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String last = uri.getLastPathSegment();
+        return (last != null && !last.trim().isEmpty()) ? last : "Selected file";
+    }
+
+    /**
+     * Shows a confirmation popup before uploading any document on Client, Staff, or Admin screens.
+     */
+    public static void showUploadConfirmationPopup(Context context, String docTitle, Uri fileUri,
+                                                   String description, Runnable onConfirm) {
+        if (context == null || onConfirm == null) return;
+
+        Dialog dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        View view = LayoutInflater.from(context).inflate(R.layout.dialog_confirm_upload, null);
+        dialog.setContentView(view);
+        ResponsiveHelper.configureDialog(dialog, context, false);
+
+        TextView tvTitle = view.findViewById(R.id.tvConfirmUploadTitle);
+        TextView tvFile = view.findViewById(R.id.tvConfirmUploadFile);
+        TextView tvMessage = view.findViewById(R.id.tvConfirmUploadMessage);
+        MaterialButton btnCancel = view.findViewById(R.id.btnCancelUploadConfirm);
+        MaterialButton btnProceed = view.findViewById(R.id.btnProceedUploadConfirm);
+
+        String fileName = resolveDisplayFileName(context, fileUri);
+        tvTitle.setText("Confirm " + (docTitle != null ? docTitle : "Document") + " Upload?");
+        tvFile.setText("📄 " + fileName);
+        tvMessage.setText(description != null && !description.trim().isEmpty()
+                ? description
+                : "Are you sure you want to upload this document?");
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnProceed.setOnClickListener(v -> {
+            dialog.dismiss();
+            onConfirm.run();
+        });
+
+        dialog.show();
     }
 }
 

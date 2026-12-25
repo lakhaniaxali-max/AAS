@@ -35,6 +35,27 @@ module.exports = (db) => {
       });
     }
 
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/;
+    if (!strongPasswordRegex.test(password)) {
+      return res.status(400).json({
+        error: "Password must be at least 8 characters and include uppercase, lowercase, number, and special character"
+      });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(String(email).trim())) {
+      return res.status(400).json({
+        error: "Valid email address (containing '@' and domain) is required"
+      });
+    }
+
+    const phoneDigits = phone ? String(phone).trim() : "";
+    if (!/^[0-9]{10}$/.test(phoneDigits)) {
+      return res.status(400).json({
+        error: "Phone number must be exactly 10 digits"
+      });
+    }
+
     const client = await db.connect();
     try {
       // Check if username already exists

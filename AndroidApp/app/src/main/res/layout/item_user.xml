@@ -5,6 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="6dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
     app:cardCornerRadius="10dp"
     app:cardElevation="1dp"
     app:strokeWidth="1dp"
@@ -74,6 +77,14 @@
                 android:paddingVertical="2dp"
                 android:textColor="@color/primary"
                 android:background="#EFF6FF" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:src="@drawable/ic_chevron"
+                app:tint="#94A3B8"
+                android:contentDescription="Manage user" />
 
         </LinearLayout>
 

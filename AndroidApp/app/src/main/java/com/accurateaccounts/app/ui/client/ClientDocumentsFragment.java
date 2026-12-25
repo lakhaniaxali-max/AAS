@@ -72,8 +72,20 @@ public class ClientDocumentsFragment extends Fragment {
 
     private final ActivityResultLauncher<String[]> imagePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null && pendingUploadDocType != null) {
-                    uploadSelectedKycImage(uri, pendingUploadDocType);
+                if (uri != null && pendingUploadDocType != null && getContext() != null) {
+                    final String docType = pendingUploadDocType;
+                    boolean isReplacing = ("PAN Card".equalsIgnoreCase(docType) && panDocId > 0)
+                            || ("Aadhar Card".equalsIgnoreCase(docType) && aadharDocId > 0);
+                    String desc = isReplacing
+                            ? "This will replace your existing " + docType + " image in your KYC vault."
+                            : "This " + docType + " image will be uploaded and visible to Accurate Accounts staff.";
+                    DocumentViewerHelper.showUploadConfirmationPopup(
+                            getContext(),
+                            docType,
+                            uri,
+                            desc,
+                            () -> uploadSelectedKycImage(uri, docType)
+                    );
                 }
             });
 
@@ -217,7 +229,7 @@ public class ClientDocumentsFragment extends Fragment {
             tvPanStatus.setTextColor(Color.parseColor("#059669"));
             tvPanStatus.setBackgroundColor(Color.parseColor("#ECFDF5"));
             tvPanMeta.setText("Uploaded on " + formatDate(panDoc.getCreatedAt()));
-            btnUploadPan.setText("🔄 Re-upload PAN");
+            btnUploadPan.setText("🔄 Re-upload");
             btnViewPan.setVisibility(View.VISIBLE);
             btnDeletePan.setVisibility(View.VISIBLE);
         } else {
@@ -238,7 +250,7 @@ public class ClientDocumentsFragment extends Fragment {
             tvAadharStatus.setTextColor(Color.parseColor("#059669"));
             tvAadharStatus.setBackgroundColor(Color.parseColor("#ECFDF5"));
             tvAadharMeta.setText("Uploaded on " + formatDate(aadharDoc.getCreatedAt()));
-            btnUploadAadhar.setText("🔄 Re-upload Aadhar");
+            btnUploadAadhar.setText("🔄 Re-upload");
             btnViewAadhar.setVisibility(View.VISIBLE);
             btnDeleteAadhar.setVisibility(View.VISIBLE);
         } else {

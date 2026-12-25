@@ -17,10 +17,20 @@ import java.util.List;
 
 public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder> {
 
+    public interface OnUserClickListener {
+        void onUserClick(User user);
+    }
+
     private final List<User> userList;
+    private final OnUserClickListener clickListener;
 
     public UserAdapter(List<User> userList) {
+        this(userList, null);
+    }
+
+    public UserAdapter(List<User> userList, OnUserClickListener clickListener) {
         this.userList = userList;
+        this.clickListener = clickListener;
     }
 
     @NonNull
@@ -33,7 +43,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
     @Override
     public void onBindViewHolder(@NonNull UserViewHolder holder, int position) {
         User user = userList.get(position);
-        holder.bind(user);
+        holder.bind(user, clickListener);
     }
 
     @Override
@@ -54,7 +64,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
             tvPhone = itemView.findViewById(R.id.tvUserPhone);
         }
 
-        public void bind(User user) {
+        public void bind(User user, OnUserClickListener clickListener) {
             String displayName = user.getDisplayName();
             tvDisplayName.setText(displayName);
             tvUsername.setText("@" + (user.getUsername() != null ? user.getUsername() : "user"));
@@ -91,6 +101,12 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
             tvEmail.setText(
                     user.getEmail() != null && !user.getEmail().isEmpty() ? user.getEmail() : "No email registered");
             tvPhone.setText(user.getPhone() != null && !user.getPhone().isEmpty() ? user.getPhone() : "No phone");
+
+            itemView.setOnClickListener(v -> {
+                if (clickListener != null) {
+                    clickListener.onUserClick(user);
+                }
+            });
         }
     }
 }

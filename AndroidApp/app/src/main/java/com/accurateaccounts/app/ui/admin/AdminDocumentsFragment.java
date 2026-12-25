@@ -107,8 +107,15 @@ public class AdminDocumentsFragment extends Fragment {
     // Activity Result Launchers
     private final ActivityResultLauncher<String[]> financialPdfPickerLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null && pendingFinancialSheetType != null && selectedClient != null) {
-                    uploadFinancialPdf(uri, pendingFinancialSheetType);
+                if (uri != null && pendingFinancialSheetType != null && selectedClient != null && getContext() != null) {
+                    final String sheetType = pendingFinancialSheetType;
+                    DocumentViewerHelper.showUploadConfirmationPopup(
+                            getContext(),
+                            sheetType,
+                            uri,
+                            "Upload this PDF for client \"" + selectedClient.getDisplayName() + "\"?",
+                            () -> uploadFinancialPdf(uri, sheetType)
+                    );
                 }
             });
 
@@ -717,8 +724,14 @@ public class AdminDocumentsFragment extends Fragment {
                 return;
             }
 
-            // Perform upload
-            performOtherDocUpload(dialog, docName, pendingOtherFileUri, pbUpload, btnSubmit, btnCancel);
+            final Uri chosenUri = pendingOtherFileUri;
+            DocumentViewerHelper.showUploadConfirmationPopup(
+                    getContext(),
+                    docName,
+                    chosenUri,
+                    "Upload \"" + docName + "\" for client \"" + selectedClient.getDisplayName() + "\"?",
+                    () -> performOtherDocUpload(dialog, docName, chosenUri, pbUpload, btnSubmit, btnCancel)
+            );
         });
 
         dialog.show();

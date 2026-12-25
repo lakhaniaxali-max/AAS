@@ -128,7 +128,18 @@ public interface ApiService {
         @GET("users/auth/{auth_id}")
         Call<User> getUserProfileByAuthId(@retrofit2.http.Path("auth_id") int authId);
 
-        // User Creation & Registration
+        // User Creation, Update & Soft Delete
         @POST("register")
         Call<okhttp3.ResponseBody> registerUser(@Body com.accurateaccounts.app.models.RegisterRequest request);
+
+        @retrofit2.http.PUT("update/update-user")
+        Call<okhttp3.ResponseBody> updateUser(@Body com.accurateaccounts.app.models.UpdateUserRequest request);
+
+        @retrofit2.http.PUT("update/update-client")
+        Call<okhttp3.ResponseBody> updateClient(@Body com.accurateaccounts.app.models.UpdateClientRequest request);
+
+        @retrofit2.http.DELETE("delete/{type}/{id}")
+        Call<okhttp3.ResponseBody> softDeleteAccount(
+                        @retrofit2.http.Path("type") String type,
+                        @retrofit2.http.Path("id") int id);
 }
