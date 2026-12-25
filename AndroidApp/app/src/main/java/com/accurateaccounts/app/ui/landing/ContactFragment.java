@@ -1,5 +1,8 @@
 package com.accurateaccounts.app.ui.landing;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -7,7 +10,9 @@ import android.util.Patterns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -53,7 +58,27 @@ public class ContactFragment extends Fragment {
 
         btnSubmit.setOnClickListener(v -> submitMessage());
 
+        LinearLayout llContactEmail = view.findViewById(R.id.llContactEmail);
+        TextView tvContactEmail = view.findViewById(R.id.tvContactEmail);
+        if (llContactEmail != null) {
+            llContactEmail.setOnClickListener(v -> openEmailApp(tvContactEmail));
+        }
+
         return view;
+    }
+
+    private void openEmailApp(@Nullable TextView tvEmail) {
+        String email = tvEmail != null && tvEmail.getText() != null
+                ? tvEmail.getText().toString().trim()
+                : "contact@accurateaccounting.com";
+        Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + email));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            if (isAdded()) {
+                Toast.makeText(getContext(), "No email app found on this device", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private TextWatcher clearErrorWatcher(TextInputLayout til) {
