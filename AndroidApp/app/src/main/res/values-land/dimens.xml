@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Landscape Phones & Wide Screens -->
+    <integer name="grid_span_count">2</integer>
+
+    <dimen name="screen_padding_horizontal">40dp</dimen>
+    <dimen name="screen_padding_top">12dp</dimen>
+    <dimen name="screen_padding_bottom">96dp</dimen>
+    <dimen name="card_padding">16dp</dimen>
+    <dimen name="hero_padding">18dp</dimen>
+
+    <dimen name="banner_slider_height">180dp</dimen>
+    <dimen name="profile_label_width">124dp</dimen>
+    <dimen name="avatar_size">72dp</dimen>
+
+    <dimen name="text_hero_title">22sp</dimen>
+    <dimen name="text_page_title">24sp</dimen>
+    <dimen name="text_section_title">18sp</dimen>
+    <dimen name="text_stat_value">26sp</dimen>
+</resources>

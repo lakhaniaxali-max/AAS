@@ -12,6 +12,7 @@ module.exports = (db) => {
               FROM clients c
               INNER JOIN auth a ON c.auth_id = a.auth_id
               LEFT JOIN client_contacts cc ON c.client_id = cc.client_id
+              WHERE COALESCE(c.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE
               ORDER BY c.client_id DESC
             `);
             res.json(rows);
@@ -34,7 +35,8 @@ module.exports = (db) => {
             SELECT c.*, a.username, a.role
             FROM clients c
             INNER JOIN auth a ON c.auth_id = a.auth_id
-            WHERE c.client_id = $1`;
+            WHERE c.client_id = $1
+              AND COALESCE(c.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`;
 
         try {
             const { rows: results } = await db.query(query, [id]);
@@ -45,7 +47,8 @@ module.exports = (db) => {
                 SELECT c.*, a.username, a.role
                 FROM clients c
                 INNER JOIN auth a ON c.auth_id = a.auth_id
-                WHERE c.auth_id = $1`, [id]);
+                WHERE c.auth_id = $1
+                  AND COALESCE(c.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`, [id]);
             
             if (authResults.length > 0) return res.json(authResults[0]);
 

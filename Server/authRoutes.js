@@ -21,10 +21,13 @@ module.exports = (db) => {
             FROM auth a
             LEFT JOIN users u ON a.auth_id = u.auth_id
             LEFT JOIN clients c ON a.auth_id = c.auth_id
-            WHERE a.username = $1 
+            WHERE (a.username = $1 
                OR (a.username = 'admin' AND ($1 = 'admin123' OR $1 = 'admin'))
                OR (a.username = 'employee' AND ($1 = 'employee123' OR $1 = 'employee'))
-               OR (a.username = 'client' AND ($1 = 'client123' OR $1 = 'client'))`;
+               OR (a.username = 'client' AND ($1 = 'client123' OR $1 = 'client')))
+              AND COALESCE(a.is_deleted, FALSE) = FALSE
+              AND COALESCE(u.is_deleted, FALSE) = FALSE
+              AND COALESCE(c.is_deleted, FALSE) = FALSE`;
 
         try {
             const { rows } = await db.query(query, [username]);

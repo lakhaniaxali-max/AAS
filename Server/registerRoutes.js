@@ -115,7 +115,9 @@ module.exports = (db) => {
       await client.query("COMMIT");
       try {
         const dataCache = require("./dataCache");
-        if (dataCache && dataCache.loadAll) dataCache.loadAll();
+        if (dataCache && typeof dataCache.refresh === "function") {
+          await dataCache.refresh();
+        }
       } catch (cacheErr) {
         console.error("Cache reload notice:", cacheErr.message);
       }

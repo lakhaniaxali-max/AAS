@@ -33,6 +33,7 @@ import com.accurateaccounts.app.models.CreateTaskRequest;
 import com.accurateaccounts.app.models.Task;
 import com.accurateaccounts.app.models.User;
 import com.accurateaccounts.app.ui.main.MainActivity;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.utils.SessionManager;
 import com.accurateaccounts.app.utils.TaskPreferenceManager;
 import com.google.android.material.button.MaterialButton;
@@ -81,7 +82,7 @@ public class TasksFragment extends Fragment {
             btnAssignTask.setVisibility(View.GONE);
         }
 
-        rvTasks.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvTasks.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         taskAdapter = new TaskAdapter(taskList);
         rvTasks.setAdapter(taskAdapter);
 
@@ -104,11 +105,7 @@ public class TasksFragment extends Fragment {
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_assign_task, null);
         dialog.setContentView(dialogView);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, requireContext(), false);
 
         ImageButton btnBack = dialogView.findViewById(R.id.btnAssignTaskBack);
         TextInputLayout tilTaskName = dialogView.findViewById(R.id.tilTaskName);

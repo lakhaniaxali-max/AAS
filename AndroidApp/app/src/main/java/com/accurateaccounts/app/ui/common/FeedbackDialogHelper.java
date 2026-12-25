@@ -23,6 +23,7 @@ import com.accurateaccounts.app.api.ApiClient;
 import com.accurateaccounts.app.models.Feedback;
 import com.accurateaccounts.app.models.FeedbackSubmitRequest;
 import com.accurateaccounts.app.models.GuestMessage;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -45,11 +46,7 @@ public class FeedbackDialogHelper {
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_scrollable_list, null);
         dialog.setContentView(view);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (context.getResources().getDisplayMetrics().widthPixels * 0.92);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, context, true);
 
         ImageButton btnBack = view.findViewById(R.id.btnDialogBack);
         TextView tvTitle = view.findViewById(R.id.tvDialogTitle);
@@ -108,11 +105,7 @@ public class FeedbackDialogHelper {
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_scrollable_list, null);
         dialog.setContentView(view);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (context.getResources().getDisplayMetrics().widthPixels * 0.92);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, context, true);
 
         ImageButton btnBack = view.findViewById(R.id.btnDialogBack);
         TextView tvTitle = view.findViewById(R.id.tvDialogTitle);
@@ -171,11 +164,7 @@ public class FeedbackDialogHelper {
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_write_feedback, null);
         dialog.setContentView(view);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (context.getResources().getDisplayMetrics().widthPixels * 0.92);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, context, false);
 
         ImageButton btnBack = view.findViewById(R.id.btnWriteFeedbackBack);
         TextInputLayout tilMessage = view.findViewById(R.id.tilFeedbackMessage);

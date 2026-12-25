@@ -24,6 +24,7 @@ import com.accurateaccounts.app.ui.common.FeedbackDialogHelper;
 import com.accurateaccounts.app.ui.main.MainActivity;
 import com.accurateaccounts.app.ui.tasks.TaskAdapter;
 import com.accurateaccounts.app.ui.tasks.TasksFragment;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.utils.SessionManager;
 import com.accurateaccounts.app.utils.SmoothNestedScrollView;
 import com.google.android.material.button.MaterialButton;
@@ -81,13 +82,13 @@ public class AdminDashboardFragment extends Fragment {
         tvWelcome.setText("Welcome back, " + sessionManager.getUsername());
 
         // Setup Announcements RecyclerView
-        rvAnnouncements.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvAnnouncements.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         rvAnnouncements.setNestedScrollingEnabled(false);
         announcementAdapter = new AnnouncementAdapter(announcementList);
         rvAnnouncements.setAdapter(announcementAdapter);
 
         // Setup Tasks RecyclerView
-        rvAdminTasks.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvAdminTasks.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         rvAdminTasks.setNestedScrollingEnabled(false);
         taskAdapter = new TaskAdapter(adminTaskList);
         rvAdminTasks.setAdapter(taskAdapter);
@@ -236,8 +237,8 @@ public class AdminDashboardFragment extends Fragment {
         builder.setView(dialogView);
 
         androidx.appcompat.app.AlertDialog dialog = builder.create();
+        ResponsiveHelper.configureDialog(dialog, requireContext(), false);
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             dialog.getWindow().setDimAmount(0.65f);
         }

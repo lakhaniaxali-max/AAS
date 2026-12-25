@@ -15,6 +15,7 @@ module.exports = (db) => {
           u.profile_pic, u.created_at, u.updated_at 
         FROM users u 
         INNER JOIN auth a ON u.auth_id = a.auth_id
+        WHERE COALESCE(u.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE
         ORDER BY u.user_id DESC`;
       const { rows: results } = await db.query(query);
       res.json(results);
@@ -45,7 +46,8 @@ module.exports = (db) => {
           u.profile_pic, u.created_at, u.updated_at 
         FROM users u 
         INNER JOIN auth a ON u.auth_id = a.auth_id
-        WHERE u.user_id = $1 OR u.auth_id = $2`;
+        WHERE (u.user_id = $1 OR u.auth_id = $2)
+          AND COALESCE(u.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`;
       
       const { rows: results } = await db.query(query, [id, id]);
       if (results.length > 0) return res.json(results[0]);
@@ -80,7 +82,8 @@ module.exports = (db) => {
           u.profile_pic, u.created_at, u.updated_at 
         FROM users u 
         INNER JOIN auth a ON u.auth_id = a.auth_id
-        WHERE u.auth_id = $1`;
+        WHERE u.auth_id = $1
+          AND COALESCE(u.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`;
       
       const { rows: userResults } = await db.query(userQuery, [auth_id]);
       if (userResults.length > 0) return res.json(userResults[0]);
@@ -95,7 +98,8 @@ module.exports = (db) => {
           c.created_at, c.updated_at
         FROM clients c
         INNER JOIN auth a ON c.auth_id = a.auth_id
-        WHERE c.auth_id = $1`;
+        WHERE c.auth_id = $1
+          AND COALESCE(c.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`;
 
       const { rows: clientResults } = await db.query(clientQuery, [auth_id]);
       if (clientResults.length > 0) return res.json(clientResults[0]);

@@ -33,6 +33,7 @@ import androidx.fragment.app.Fragment;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.accurateaccounts.app.R;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.api.ApiClient;
 import com.accurateaccounts.app.models.ClientDocumentsResponse;
 import com.accurateaccounts.app.models.DocumentDownloadResponse;
@@ -454,11 +455,7 @@ public class ClientDocumentsFragment extends Fragment {
         View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_document_viewer, null);
         dialog.setContentView(view);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, requireContext(), true);
 
         ImageButton btnBack = view.findViewById(R.id.btnDocViewerBack);
         TextView tvTitle = view.findViewById(R.id.tvDocViewerTitle);

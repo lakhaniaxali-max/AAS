@@ -23,6 +23,7 @@ import com.accurateaccounts.app.ui.client.ClientDocumentsFragment;
 import com.accurateaccounts.app.ui.landing.LandingActivity;
 import com.accurateaccounts.app.ui.main.MainActivity;
 import com.accurateaccounts.app.ui.tasks.TasksFragment;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.utils.SessionManager;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -152,12 +153,7 @@ public class ProfileFragment extends Fragment {
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_confirm_logout, null);
         bottomSheet.setContentView(dialogView);
 
-        if (bottomSheet.getWindow() != null) {
-            View sheetView = bottomSheet.getWindow().findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (sheetView != null) {
-                sheetView.setBackgroundResource(android.R.color.transparent);
-            }
-        }
+        ResponsiveHelper.configureBottomSheet(bottomSheet, requireContext());
 
         TextView tvLogoutUserAccount = dialogView.findViewById(R.id.tvLogoutUserAccount);
         MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancelLogout);

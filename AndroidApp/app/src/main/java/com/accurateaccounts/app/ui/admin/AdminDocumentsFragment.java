@@ -33,6 +33,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.accurateaccounts.app.R;
 import com.accurateaccounts.app.api.ApiClient;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.models.ClientDocumentsResponse;
 import com.accurateaccounts.app.models.DocumentDownloadResponse;
 import com.accurateaccounts.app.models.SheetUploadRequest;
@@ -147,7 +148,7 @@ public class AdminDocumentsFragment extends Fragment {
         swipeRefreshClientsList = view.findViewById(R.id.swipeRefreshClientsList);
         rvAdminClientsList = view.findViewById(R.id.rvAdminClientsList);
 
-        rvAdminClientsList.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvAdminClientsList.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         clientDocAdapter = new ClientDocAdapter(allClients, this::onClientSelected);
         rvAdminClientsList.setAdapter(clientDocAdapter);
 
@@ -684,10 +685,7 @@ public class AdminDocumentsFragment extends Fragment {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_upload_other_doc);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, getContext(), false);
 
         TextView tvSubtitle = dialog.findViewById(R.id.tvUploadPopupSubtitle);
         tvSubtitle.setText("For client: " + selectedClient.getDisplayName());

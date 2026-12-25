@@ -8,11 +8,17 @@
     app:cardElevation="8dp"
     app:cardBackgroundColor="@color/card_background">
 
+    <com.accurateaccounts.app.utils.SmoothScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="22dp">
+        android:padding="@dimen/card_padding">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -188,5 +194,7 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    </com.accurateaccounts.app.utils.SmoothScrollView>
 
 </com.google.android.material.card.MaterialCardView>

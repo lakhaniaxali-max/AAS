@@ -24,6 +24,7 @@ import com.accurateaccounts.app.R;
 import com.accurateaccounts.app.api.ApiClient;
 import com.accurateaccounts.app.models.RegisterRequest;
 import com.accurateaccounts.app.models.User;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -65,7 +66,8 @@ public class ManageUsersFragment extends Fragment {
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_manage_users, container, false);
 
         // Tabs
@@ -106,7 +108,7 @@ public class ManageUsersFragment extends Fragment {
         tvPaginationInfo = view.findViewById(R.id.tvPaginationInfo);
 
         // RecyclerView setup with pagedUsers
-        rvUsersList.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvUsersList.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         rvUsersList.setHasFixedSize(true);
         userAdapter = new UserAdapter(pagedUsers);
         rvUsersList.setAdapter(userAdapter);
@@ -200,7 +202,8 @@ public class ManageUsersFragment extends Fragment {
         if ("client".equals(finalRole)) {
             String companyName = firstName.isEmpty() ? finalUsername + " Enterprises" : firstName;
             String contactPerson = lastName.isEmpty() ? finalUsername : lastName;
-            request = new RegisterRequest(finalUsername, password, finalRole, companyName, contactPerson, email, phone, "", "");
+            request = new RegisterRequest(finalUsername, password, finalRole, companyName, contactPerson, email, phone,
+                    "", "");
         } else {
             String fName = firstName.isEmpty() ? finalUsername : firstName;
             request = new RegisterRequest(finalUsername, password, finalRole, fName, lastName, email, phone);
@@ -213,7 +216,9 @@ public class ManageUsersFragment extends Fragment {
                 btnSubmitCreateUser.setEnabled(true);
 
                 if (response.isSuccessful()) {
-                    Toast.makeText(getContext(), "User @" + finalUsername + " (" + finalRole + ") created successfully!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(),
+                            "User @" + finalUsername + " (" + finalRole + ") created successfully!", Toast.LENGTH_LONG)
+                            .show();
                     // Clear inputs
                     etNewUsername.setText("");
                     etNewPassword.setText("");
@@ -263,7 +268,8 @@ public class ManageUsersFragment extends Fragment {
             @Override
             public void onResponse(Call<List<User>> call, Response<List<User>> response) {
                 pbLoadingUsers.setVisibility(View.GONE);
-                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                if (swipeRefresh != null)
+                    swipeRefresh.setRefreshing(false);
 
                 if (response.isSuccessful() && response.body() != null) {
                     allUsers.clear();
@@ -286,7 +292,8 @@ public class ManageUsersFragment extends Fragment {
             @Override
             public void onResponse(Call<List<User>> call, Response<List<User>> response) {
                 pbLoadingUsers.setVisibility(View.GONE);
-                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                if (swipeRefresh != null)
+                    swipeRefresh.setRefreshing(false);
 
                 if (response.isSuccessful() && response.body() != null) {
                     for (User clientUser : response.body()) {
@@ -311,7 +318,8 @@ public class ManageUsersFragment extends Fragment {
             @Override
             public void onFailure(Call<List<User>> call, Throwable t) {
                 pbLoadingUsers.setVisibility(View.GONE);
-                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                if (swipeRefresh != null)
+                    swipeRefresh.setRefreshing(false);
 
                 updatePagination();
                 btnTabDirectory.setText("👥 Directory (" + allUsers.size() + ")");
@@ -324,9 +332,12 @@ public class ManageUsersFragment extends Fragment {
     private void updatePagination() {
         int totalUsers = allUsers.size();
         int totalPages = (int) Math.ceil((double) totalUsers / PAGE_SIZE);
-        if (totalPages < 1) totalPages = 1;
-        if (currentPage > totalPages) currentPage = totalPages;
-        if (currentPage < 1) currentPage = 1;
+        if (totalPages < 1)
+            totalPages = 1;
+        if (currentPage > totalPages)
+            currentPage = totalPages;
+        if (currentPage < 1)
+            currentPage = 1;
 
         int fromIndex = (currentPage - 1) * PAGE_SIZE;
         int toIndex = Math.min(fromIndex + PAGE_SIZE, totalUsers);
@@ -338,7 +349,8 @@ public class ManageUsersFragment extends Fragment {
         userAdapter.notifyDataSetChanged();
 
         if (totalUsers > 0) {
-            tvPaginationInfo.setText("Showing " + (fromIndex + 1) + "–" + toIndex + " of " + totalUsers + " registered users");
+            tvPaginationInfo
+                    .setText("Showing " + (fromIndex + 1) + "–" + toIndex + " of " + totalUsers + " registered users");
             layoutPaginationControls.setVisibility(View.VISIBLE);
 
             if (layoutPageNumbers != null) {
@@ -365,7 +377,8 @@ public class ManageUsersFragment extends Fragment {
                         btnPage.setTextColor(Color.WHITE);
                     } else {
                         bg.setColor(Color.parseColor("#F1F5F9"));
-                        bg.setStroke((int) (1 * getResources().getDisplayMetrics().density), Color.parseColor("#CBD5E1"));
+                        bg.setStroke((int) (1 * getResources().getDisplayMetrics().density),
+                                Color.parseColor("#CBD5E1"));
                         btnPage.setTextColor(Color.parseColor("#1E293B"));
                     }
                     btnPage.setBackground(bg);

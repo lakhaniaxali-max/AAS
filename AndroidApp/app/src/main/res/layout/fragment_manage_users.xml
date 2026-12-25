@@ -68,7 +68,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="@dimen/screen_padding_horizontal"
             android:paddingTop="12dp">
 
             <LinearLayout
@@ -210,8 +210,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp"
-                android:paddingBottom="120dp">
+                android:paddingHorizontal="@dimen/screen_padding_horizontal"
+                android:paddingTop="@dimen/screen_padding_top"
+                android:paddingBottom="@dimen/screen_padding_bottom">
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"

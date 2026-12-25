@@ -27,6 +27,7 @@ import android.widget.Toast;
 
 import com.accurateaccounts.app.R;
 import com.accurateaccounts.app.models.DocumentDownloadResponse;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
@@ -44,11 +45,7 @@ public class DocumentViewerHelper {
         View view = LayoutInflater.from(context).inflate(R.layout.dialog_document_viewer, null);
         dialog.setContentView(view);
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = (int) (context.getResources().getDisplayMetrics().widthPixels * 0.94);
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        ResponsiveHelper.configureDialog(dialog, context, true);
 
         ImageButton btnBack = view.findViewById(R.id.btnDocViewerBack);
         TextView tvTitle = view.findViewById(R.id.tvDocViewerTitle);

@@ -24,6 +24,7 @@ import com.accurateaccounts.app.ui.common.FeedbackDialogHelper;
 import com.accurateaccounts.app.ui.main.MainActivity;
 import com.accurateaccounts.app.ui.tasks.TaskAdapter;
 import com.accurateaccounts.app.ui.tasks.TasksFragment;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.utils.SessionManager;
 import com.accurateaccounts.app.utils.SmoothNestedScrollView;
 import com.google.android.material.card.MaterialCardView;
@@ -86,13 +87,13 @@ public class EmployeeDashboardFragment extends Fragment {
         tvWelcome.setText("Welcome back, " + name);
 
         // Setup Tasks
-        rvTasks.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvTasks.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         rvTasks.setNestedScrollingEnabled(false);
         taskAdapter = new TaskAdapter(taskList);
         rvTasks.setAdapter(taskAdapter);
 
         // Setup Announcements
-        rvAnnouncements.setLayoutManager(new LinearLayoutManager(getContext()));
+        rvAnnouncements.setLayoutManager(ResponsiveHelper.createResponsiveLayoutManager(getContext()));
         rvAnnouncements.setNestedScrollingEnabled(false);
         announcementAdapter = new com.accurateaccounts.app.ui.admin.AnnouncementAdapter(announcementList);
         rvAnnouncements.setAdapter(announcementAdapter);

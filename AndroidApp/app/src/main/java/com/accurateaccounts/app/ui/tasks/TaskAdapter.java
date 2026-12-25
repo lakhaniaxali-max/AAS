@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.accurateaccounts.app.R;
+import com.accurateaccounts.app.utils.ResponsiveHelper;
 import com.accurateaccounts.app.api.ApiClient;
 import com.accurateaccounts.app.models.Task;
 import com.accurateaccounts.app.ui.main.MainActivity;
@@ -168,12 +169,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
         View dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_change_task_status, null);
         bottomSheet.setContentView(dialogView);
 
-        if (bottomSheet.getWindow() != null) {
-            View sheetView = bottomSheet.getWindow().findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (sheetView != null) {
-                sheetView.setBackgroundResource(android.R.color.transparent);
-            }
-        }
+        ResponsiveHelper.configureBottomSheet(bottomSheet, context);
 
         TextView tvDialogTaskName = dialogView.findViewById(R.id.tvDialogTaskName);
         ImageButton btnDialogClose = dialogView.findViewById(R.id.btnDialogClose);

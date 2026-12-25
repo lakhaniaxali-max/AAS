@@ -29,6 +29,9 @@ class DataCache {
 
     async refresh() {
         try {
+            if (typeof db.ensureSoftDeleteColumns === "function") {
+                await db.ensureSoftDeleteColumns();
+            }
             // --- USERS ---
             const userQuery = `
                 SELECT 
@@ -37,6 +40,7 @@ class DataCache {
                     u.profile_pic, u.created_at, u.updated_at 
                 FROM users u 
                 INNER JOIN auth a ON u.auth_id = a.auth_id
+                WHERE COALESCE(u.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE
                 ORDER BY u.user_id ASC`;
 
             // --- GROUPS & MESSAGES ---
@@ -73,7 +77,8 @@ class DataCache {
                        COALESCE((SELECT phone FROM client_contacts WHERE client_id = c.client_id ORDER BY contact_id LIMIT 1), '') AS phone,
                        c.created_at, c.updated_at
                 FROM clients c
-                INNER JOIN auth a ON c.auth_id = a.auth_id`;
+                INNER JOIN auth a ON c.auth_id = a.auth_id
+                WHERE COALESCE(c.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE`;
 
             const taskQuery = `
                 SELECT 

@@ -36,15 +36,44 @@ const pool = new Pool({
     connectionTimeoutMillis: 5000
 });
 
-// Utility to verify connection on startup
-(async () => {
-    try {
-        const client = await pool.connect();
-        console.log("✅ PostgreSQL pool initialized and connection verified.");
-        client.release();
-    } catch (err) {
-        console.error("❌ PostgreSQL connection failed during pool initialization:", err.message);
-    }
-})();
+// Cached one-time soft-delete schema migration so queries never race with startup
+let schemaReadyPromise = null;
 
+function ensureSoftDeleteColumns() {
+    if (!schemaReadyPromise) {
+        schemaReadyPromise = (async () => {
+            const client = await pool.connect();
+            try {
+                const { rows } = await client.query(`
+                    SELECT table_name, column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name IN ('auth', 'users', 'clients')
+                      AND column_name = 'is_deleted'
+                `);
+                if (rows.length < 3) {
+                    await client.query(`
+                        ALTER TABLE auth ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE auth ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+                        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+                        ALTER TABLE clients ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+                    `);
+                }
+                console.log("✅ PostgreSQL pool initialized and connection verified.");
+            } finally {
+                client.release();
+            }
+        })().catch((err) => {
+            console.error("❌ PostgreSQL connection failed during pool initialization:", err.message);
+            schemaReadyPromise = null;
+        });
+    }
+    return schemaReadyPromise;
+}
+
+ensureSoftDeleteColumns();
+
+pool.ensureSoftDeleteColumns = ensureSoftDeleteColumns;
 module.exports = pool;

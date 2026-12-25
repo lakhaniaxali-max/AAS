@@ -88,9 +88,9 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
             }
             tvRoleBadge.setBackground(badgeBg);
 
-            tvEmail.setText(user.getEmail() != null && !user.getEmail().isEmpty() ? user.getEmail() : "No email registered");
+            tvEmail.setText(
+                    user.getEmail() != null && !user.getEmail().isEmpty() ? user.getEmail() : "No email registered");
             tvPhone.setText(user.getPhone() != null && !user.getPhone().isEmpty() ? user.getPhone() : "No phone");
         }
     }
 }
-
