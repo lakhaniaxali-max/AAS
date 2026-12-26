@@ -7,9 +7,9 @@ import android.os.Build;
 public class Constants {
 
     public static final String EMULATOR_HOST = "http://10.0.2.2:3000/";
-    public static final String CLOUD_PUBLIC_HOST = "https://late-foxes-count.loca.lt/";
-    public static final String LOCAL_WIFI_HOST = "http://10.105.4.179:3000/";
-    public static final String DEFAULT_DEVICE_HOST = LOCAL_WIFI_HOST;
+    public static final String CLOUD_PUBLIC_HOST = "https://unsigned-swap-eagle-muslim.trycloudflare.com/";
+    public static final String LOCAL_WIFI_HOST = "http://10.105.7.233:3000/";
+    public static final String DEFAULT_DEVICE_HOST = CLOUD_PUBLIC_HOST;
 
     private static final String PREF_NAME = "aas_server_prefs";
     private static final String KEY_SERVER_URL = "server_base_url";
